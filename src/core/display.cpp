@@ -1,4 +1,5 @@
 #include "display.h"
+#include "core/oledui/nav_publish.h" // PUCI: shared navigation state (OLED + WebUI views)
 #include "core/wifi/webInterface.h" // for server
 #include "core/wifi/wg.h"           //for isConnectedWireguard to print wireguard lock
 #include "mykeyboard.h"
@@ -167,6 +168,8 @@ std::vector<String> wrapText(const String &text, int maxCharsPerLine) {
 ** Description:   Display Red Stripe with information (supports multi-line text wrapping)
 ***************************************************************************************/
 void displayRedStripe(const String &text, uint16_t fgcolor, uint16_t bgcolor) {
+    // PUCI: mirror every status message to the OLED + WebUI as a toast (level by stripe colour)
+    nav::showToast(text.c_str(), bgcolor == TFT_RED ? 3 : bgcolor == TFT_YELLOW ? 2 : bgcolor == TFT_DARKGREEN ? 1 : 0);
     // detect if not running in interactive mode -> show nothing onscreen and return immediately
     // if (server || isSleeping || isScreenOff) return; // webui is running
 
@@ -580,6 +583,8 @@ int loopOptions(
         if (redraw) {
             menuOptionType = menuType; // updates menutype to the remote controller
             menuOptionLabel = subText;
+            // PUCI: publish what this menu shows (OLED + WebUI render the very same state)
+            nav::publishOptions(options, menuType, menuType == MENU_TYPE_MAIN ? "Main Menu" : subText, index, menuType == MENU_TYPE_MAIN);
             // update the hovered
             for (auto &opt : options) opt.hovered = false;
             options[index].hovered = true;
@@ -730,6 +735,7 @@ int loopOptions(
             }
             if (chosen >= options.size() || !options[chosen].enabled) continue;
             Serial.println("Selected: " + String(options[chosen].label));
+            nav::setBusy(options[chosen].label.c_str()); // PUCI: item is running (shown as "busy" if it takes >150 ms)
             options[chosen].operation();
             break;
         }

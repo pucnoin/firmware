@@ -2,6 +2,7 @@
 #include "core/display.h"    // using displayRedStripe as error msg
 #include "core/mykeyboard.h" // using keyboard when calling rename
 #include "core/passwords.h"
+#include "core/oledui/puci.h" // PUCI: WebSocket /ws + shared navigation
 #include "core/ram_profile.h"
 #include "core/sd_functions.h" // using sd functions called to rename and manage sd files
 #include "core/serialcmds.h"
@@ -44,6 +45,7 @@ String generateToken(int length = 24) {
 void stopWebUi() {
     tft.setLogging(false);
     isWebUIActive = false;
+    puci::wsDetach(); // PUCI: close /ws clients before the server is destroyed
     server->end();
     server->~AsyncWebServer();
     free(server);
@@ -168,6 +170,21 @@ String listFiles(FS &fs, const String &folder) {
 ** used by server->on functions to discern whether a user has the correct
 ** httpapitoken OR is authenticated by username and password
 **********************************************************************/
+bool webSessionValid(AsyncWebServerRequest *request) {
+    if (request->hasHeader("Cookie")) {
+        const AsyncWebHeader *cookie = request->getHeader("Cookie");
+        String c = cookie->value();
+        int idx = c.indexOf("BRUCESESSION=");
+        if (idx != -1) {
+            int start = idx + 13;
+            int end = c.indexOf(';', start);
+            if (end == -1) end = c.length();
+            if (bruceConfig.isValidWebUISession(c.substring(start, end))) return true;
+        }
+    }
+    return false;
+}
+
 bool checkUserWebAuth(AsyncWebServerRequest *request, bool onFailureReturnLoginPage = false) {
     if (request->hasHeader("Cookie")) {
         const AsyncWebHeader *cookie = request->getHeader("Cookie");
@@ -575,6 +592,9 @@ void configureWebServer() {
             request->send(400, "text/plain", "http request missing required arg: cmnd");
         }
     });
+
+    // PUCI: WebSocket /ws (menu state out, keys in) - same session cookie as the rest of the WebUI
+    puci::wsAttach(server);
 
     // Reboot device
     server->on("/reboot", HTTP_GET, [](AsyncWebServerRequest *request) {

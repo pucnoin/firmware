@@ -1,3 +1,4 @@
+#include "core/oledui/puci.h" // PUCI'S BRUCE - OLED + WEBUI EDITION
 #include "core/powerSave.h"
 #include <interface.h>
 
@@ -7,6 +8,13 @@
 ** Description:   initial setup for the device
 ***************************************************************************************/
 void _setup_gpio() { bruceConfig.startupApp = "WebUI"; }
+
+/***************************************************************************************
+** Function name: _post_setup_gpio()
+** Location: main.cpp
+** Description:   PUCI: starts the OLED (SH1106) task and the 4 physical buttons
+***************************************************************************************/
+void _post_setup_gpio() { puci::begin(); }
 
 /***************************************************************************************
 ** Function name: getBattery()
@@ -32,7 +40,11 @@ void _setBrightness(uint8_t brightval) {}
 ** Function: InputHandler
 ** Handles the variables PrevPress, NextPress, SelPress, AnyKeyPress and EscPress
 **********************************************************************/
-void InputHandler(void) {}
+void InputHandler(void) {
+    // PUCI: physical buttons (GPIO 4/5/6/7, polled by their own task), the WebUI WebSocket and the
+    // serial console all push into ONE queue; here one event becomes Bruce's Up/Down/Sel/Esc flags.
+    nav::applyPendingKey();
+}
 
 /*********************************************************************
 ** Function: powerOff

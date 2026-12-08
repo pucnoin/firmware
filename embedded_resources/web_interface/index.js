@@ -1721,3 +1721,117 @@ window.addEventListener("popstate", (event) => {
     }, 100); // Small delay to ensure the file list is loaded first
   }
 })();
+
+
+/* ======================= PUCI'S BRUCE - OLED + WEBUI EDITION =======================
+ * WebSocket /ws: receives the shared menu state (the same one drawn on the OLED) and
+ * device status, sends keys into the same queue as the physical buttons. */
+const PUCI = (function () {
+  let ws = null, retry = 500, menu = { title: "", items: [], idx: 0 }, busy = false, busyLabel = "";
+  let toastTimer = null;
+  const el = (id) => document.getElementById(id);
+  const fmtB = (n) => (n >= 1048576 ? (n / 1048576).toFixed(2) + " MB" : (n / 1024).toFixed(0) + " KB");
+  const fmtUp = (s) => Math.floor(s / 3600) + "h " + (Math.floor(s / 60) % 60) + "m " + (s % 60) + "s";
+  const open = () => Dialog.show("puci");
+  const visible = () => !!document.querySelector(".dialog.puci:not(.hidden)");
+
+  function setConn(on) {
+    const b = el("puci-conn");
+    b.textContent = on ? "live" : "offline";
+    b.classList.toggle("on", on);
+    const o = el("puci-open");
+    if (o) o.textContent = on ? "OLED \u25CF" : "OLED \u25CB";
+  }
+  function renderMenu() {
+    el("puci-title").textContent = menu.title || "Menu";
+    const ul = el("puci-list");
+    const frag = document.createDocumentFragment();
+    menu.items.forEach((it, i) => {
+      const li = document.createElement("li");
+      li.dataset.i = i;
+      if (i === menu.idx) li.classList.add("sel");
+      if (!it.e) li.classList.add("off");
+      if (it.c) li.classList.add("on");
+      const s = document.createElement("span");
+      s.textContent = it.l;
+      li.appendChild(s);
+      if (it.c) { const c = document.createElement("span"); c.className = "chk"; li.appendChild(c); }
+      frag.appendChild(li);
+    });
+    ul.replaceChildren(frag);
+    renderSel();
+  }
+  function renderSel() {
+    const ul = el("puci-list");
+    ul.querySelectorAll("li.sel").forEach((n) => n.classList.remove("sel"));
+    const li = ul.children[menu.idx];
+    if (li) { li.classList.add("sel"); li.scrollIntoView({ block: "nearest" }); }
+    const b = el("puci-busy");
+    b.classList.toggle("hidden", !busy);
+    b.textContent = busy ? "Running: " + busyLabel + "  (BACK to return)" : "";
+  }
+  function renderStatus(s) {
+    const row = (k, v) => '<div class="puci-kv"><span>' + k + "</span><span>" + v + "</span></div>";
+    const bar = (used, total) => '<div class="puci-bar"><div style="width:' + (total ? Math.min(100, (used / total) * 100) : 0) + '%"></div></div>';
+    const hu = s.heap.total - s.heap.free, pu = s.psram.total - s.psram.free;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    el("puci-status").innerHTML =
+      row("Firmware", esc(s.ver)) + row("Chip", esc(s.chip) + " @ " + s.cpu + " MHz") + row("Uptime", fmtUp(s.up)) +
+      row("Heap free", fmtB(s.heap.free) + " / " + fmtB(s.heap.total)) + bar(hu, s.heap.total) +
+      row("Heap min / largest", fmtB(s.heap.min) + " / " + fmtB(s.heap.largest)) +
+      row("PSRAM", s.psram.found ? fmtB(s.psram.free) + " free / " + fmtB(s.psram.total) : "not found") + bar(pu, s.psram.total) +
+      row("Flash", fmtB(s.flash.size) + " (fw " + fmtB(s.flash.sketch) + ")") +
+      row("Wi-Fi", esc(s.wifi.mode) + (s.wifi.connected ? " " + esc(s.wifi.ssid) + " " + s.wifi.rssi + " dBm" : "")) +
+      row("IP", esc(s.wifi.ip)) + row("WebUI clients", s.ws) + row("OLED", s.oled.ok ? "SH1106 OK" : "not detected");
+  }
+  function toast(level, text) {
+    const t = el("puci-toast");
+    t.textContent = text;
+    t.classList.toggle("err", level === 3);
+    t.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add("hidden"), 2600);
+  }
+  function connect() {
+    const proto = location.protocol === "https:" ? "wss://" : "ws://";
+    ws = new WebSocket(proto + location.host + "/ws");
+    ws.onopen = () => { retry = 500; setConn(true); };
+    ws.onclose = () => { setConn(false); setTimeout(connect, retry); retry = Math.min(retry * 2, 8000); };
+    ws.onerror = () => ws.close();
+    ws.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === "menu") {
+        menu = { title: m.title, items: m.items, idx: m.idx, epoch: m.epoch };
+        busy = m.busy; busyLabel = m.busy_label; renderMenu();
+      } else if (m.t === "sel") {
+        if (m.epoch !== menu.epoch) { send("state"); return; }
+        menu.idx = m.idx; busy = m.busy; busyLabel = m.busy_label; renderSel();
+      } else if (m.t === "status") renderStatus(m);
+      else if (m.t === "toast") toast(m.level, m.text);
+    };
+  }
+  function send(c) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ c: c })); }
+
+  document.addEventListener("DOMContentLoaded", () => {});
+  const btn = document.createElement("button");
+  btn.id = "puci-open"; btn.className = "btn-action"; btn.textContent = "OLED \u25CB";
+  btn.onclick = open; document.body.appendChild(btn);
+  document.querySelector(".puci-pad").addEventListener("click", (e) => {
+    const k = e.target.closest("button[data-k]"); if (k) send(k.dataset.k);
+  });
+  el("puci-list").addEventListener("click", (e) => {
+    // clicking an entry moves the selection there with real UP/DOWN keys, then SELECT on double click
+    const li = e.target.closest("li"); if (!li) return;
+    let d = parseInt(li.dataset.i, 10) - menu.idx;
+    for (let i = 0; i < Math.abs(d) && i < 60; i++) send(d > 0 ? "down" : "up");
+  });
+  el("puci-list").addEventListener("dblclick", () => send("select"));
+  window.addEventListener("keydown", (e) => {
+    if (!visible()) return;
+    const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "select", Backspace: "back", Home: "home" };
+    const k = map[e.key];
+    if (k) { e.preventDefault(); e.stopImmediatePropagation(); send(k); }
+  }, true);
+  connect();
+  return { open, send };
+})();

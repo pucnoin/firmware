@@ -342,6 +342,34 @@
           <button class="btn-action act-dialog-close act-escape">Close</button>
         </div>
       </div>
+      <div class="dialog puci hidden">
+        <div class="dialog-head">
+          <span>PUCI'S BRUCE &ndash; OLED + WEBUI</span>
+          <span id="puci-conn" class="puci-badge">offline</span>
+        </div>
+        <div class="dialog-body puci-body">
+          <div class="puci-left">
+            <div class="puci-menu-title" id="puci-title">&hellip;</div>
+            <ul class="puci-list" id="puci-list"></ul>
+            <div class="puci-busy hidden" id="puci-busy"></div>
+            <div class="puci-toast hidden" id="puci-toast"></div>
+            <div class="puci-pad">
+              <button class="btn-action" data-k="left" title="Left / Prev">&#9664;</button>
+              <button class="btn-action" data-k="up" title="UP (GPIO 4)">&#9650; UP</button>
+              <button class="btn-action" data-k="right" title="Right / Next">&#9654;</button>
+              <button class="btn-action" data-k="back" title="BACK (GPIO 7)">BACK</button>
+              <button class="btn-action" data-k="down" title="DOWN (GPIO 5)">&#9660; DOWN</button>
+              <button class="btn-action" data-k="select" title="SELECT (GPIO 6)">SELECT</button>
+              <button class="btn-action" data-k="home" title="Main menu (hold BACK)">HOME</button>
+            </div>
+            <div class="puci-hint">Keys: &uarr; &darr; Enter Backspace/Esc=back, Home=main menu. Synced live with the OLED and the physical buttons.</div>
+          </div>
+          <div class="puci-right" id="puci-status"></div>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn-action act-dialog-close act-escape">Close</button>
+        </div>
+      </div>
       <div class="dialog navigator-shortcut hidden">
         <div class="dialog-head">Navigator Shortcut</div>
         <div class="dialog-body">

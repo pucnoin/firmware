@@ -582,3 +582,29 @@ svg > path {
     width: 64px;
   }
 }
+
+/* ---- PUCI'S BRUCE - OLED + WEBUI EDITION ---- */
+.dialog.puci { max-width: 720px; width: 100%; }
+.dialog.puci .dialog-head { justify-content: space-between; }
+.puci-badge { font-size: 11px; border: 1px solid var(--color); padding: 0 6px; border-radius: 8px; }
+.puci-badge.on { background: var(--color); color: var(--background); }
+.puci-body { display: flex; gap: 12px; flex-wrap: wrap; }
+.puci-left { flex: 1 1 280px; min-width: 260px; position: relative; }
+.puci-right { flex: 1 1 220px; font-size: 12px; }
+.puci-menu-title { font-weight: bold; border-bottom: 1px solid var(--color); padding-bottom: 3px; margin-bottom: 4px; }
+.puci-list { list-style: none; margin: 0; padding: 0; max-height: 250px; overflow-y: auto; border: 1px solid var(--light-color); }
+.puci-list li { padding: 2px 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
+.puci-list li.sel { background: var(--color); color: var(--background); }
+.puci-list li.off { opacity: .5; }
+.puci-list li .chk::before { content: "\2610"; }
+.puci-list li.on .chk::before { content: "\2611"; }
+.puci-busy, .puci-toast { margin-top: 6px; border: 1px solid var(--color); padding: 4px 8px; }
+.puci-toast.err { background: #a00; color: #fff; }
+.puci-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
+.puci-pad button { padding: 6px 2px; }
+.puci-hint { font-size: 11px; opacity: .7; margin-top: 6px; }
+.puci-kv { display: flex; justify-content: space-between; border-bottom: 1px dotted var(--light-color); padding: 2px 0; }
+.puci-bar { height: 8px; border: 1px solid var(--color); margin: 2px 0 6px; }
+.puci-bar > div { height: 100%; background: var(--color); }
+#puci-open { position: fixed; right: 10px; bottom: 10px; z-index: 5; }
+.puci-list li.sel, .puci-list li.sel span { background: var(--color); color: var(--background); }

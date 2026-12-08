@@ -119,7 +119,7 @@ void wsAttach(AsyncWebServer *srv) {
         handlersSet = true;
     }
     ws.enable(true);
-    srv->addHandler(ws); // borrowed reference: the static object is never freed with the server
+    srv->addHandler(&ws); // borrowed reference: the static object is never freed with the server
     if (!pushTaskHandle) xTaskCreate(pushTask, "PuciWS", 6144, nullptr, 1, &pushTaskHandle);
 }
 
